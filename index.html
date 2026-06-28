@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NapoleãoTec ERP Intelligence — Plano de Arquitetura</title>
+  <meta name="description" content="NapoleãoTec ERP — plano de arquitetura, simulador fiscal ao vivo e roadmap." />
+  <!-- React 18 + ReactDOM (UMD) -->
+  <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <!-- Babel standalone para transpilar JSX no browser -->
+  <script src="https://unpkg.com/@babel/standalone@7.25.6/babel.min.js"></script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com/3.4.13"></script>
+  <style>
+    html, body, #root { min-height: 100%; margin: 0; background: #06080c; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel" data-presets="react">
+    const { useState, useMemo, useEffect } = React;
+
+    // Inline SVG icons (no lucide import → avoids module errors).
+    const Svg = (p) => (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+        strokeLinecap="round" strokeLinejoin="round" className={p.className} style={p.style}>{p.children}</svg>
+    );
+    const Cpu = (p) => <Svg {...p}><rect x="4" y="4" width="16" height="16" rx="2" /><rect x="9" y="9" width="6" height="6" /><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2" /></Svg>;
+    const Wifi = (p) => <Svg {...p}><path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M2 8.82a15 15 0 0 1 20 0" /><line x1="12" y1="20" x2="12" y2="20" /></Svg>;
+    const WifiOff = (p) => <Svg {...p}><line x1="2" y1="2" x2="22" y2="22" /><path d="M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.24-2.76M19 13a10 10 0 0 0-3.5-2.3" /></Svg>;
+    const Brain = (p) => <Svg {...p}><path d="M12 5a3 3 0 1 0-5.997.142M12 5a3 3 0 1 1 5.997.142M12 5v14M6 7a4 4 0 0 0-2 7M18 7a4 4 0 0 1 2 7M6 18a3 3 0 0 0 6 0M18 18a3 3 0 0 1-6 0" /></Svg>;
+    const Sparkles = (p) => <Svg {...p}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" /></Svg>;
+    const Layers = (p) => <Svg {...p}><polygon points="12 2 2 7 12 12 22 7 12 2" /><polyline points="2 17 12 22 22 17" /><polyline points="2 12 12 17 22 12" /></Svg>;
+    const Scale = (p) => <Svg {...p}><path d="M12 3v18M5 21h14M6 8l-3 6h6zM18 8l-3 6h6zM6 8l6-2 6 2" /></Svg>;
+    const Activity = (p) => <Svg {...p}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></Svg>;
+    const Lightbulb = (p) => <Svg {...p}><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1h6c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z" /></Svg>;
+    const Lock = (p) => <Svg {...p}><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></Svg>;
+    const Shield = (p) => <Svg {...p}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></Svg>;
+    const Check = (p) => <Svg {...p}><polyline points="20 6 9 17 4 12" /></Svg>;
+    const Clock = (p) => <Svg {...p}><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></Svg>;
+    const Dot = (p) => <Svg {...p}><circle cx="12" cy="12" r="4" /></Svg>;
+    const Play = (p) => <Svg {...p}><polygon points="6 4 20 12 6 20 6 4" /></Svg>;
+    const Pause = (p) => <Svg {...p}><rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" /></Svg>;
+    const Bell = (p) => <Svg {...p}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></Svg>;
+    const Box = (p) => <Svg {...p}><path d="M21 8 12 3 3 8v8l9 5 9-5V8z" /><path d="m3 8 9 5 9-5M12 13v8" /></Svg>;
+    const TrendUp = (p) => <Svg {...p}><polyline points="22 7 13.5 15.5 8.5 10.5 2 17" /><polyline points="16 7 22 7 22 13" /></Svg>;
+    const Coins = (p) => <Svg {...p}><circle cx="8" cy="8" r="6" /><path d="M18.09 10.37A6 6 0 1 1 10.34 18M7 6h1v4M16.71 13.88l.7.71-2.82 2.82" /></Svg>;
+    const Mail = (p) => <Svg {...p}><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" /></Svg>;
+
+    const fmt = (n) => new Intl.NumberFormat("pt-AO").format(Math.round(n));
+    const kz = (n) => fmt(n) + " Kz";
+
+    const TABS = [
+      { id: "sim", label: "Simulador ao vivo", icon: Play },
+      { id: "arch", label: "Arquitetura", icon: Layers },
+      { id: "stack", label: "Tecnologias", icon: Cpu },
+      { id: "tiers", label: "Adaptação HW", icon: Activity },
+      { id: "roadmap", label: "Roadmap", icon: Clock },
+      { id: "edge", label: "Inovação", icon: Lightbulb },
+      { id: "model", label: "Negócio", icon: Lock },
+      { id: "ethics", label: "Ética & Lei", icon: Shield },
+    ];
+
+    function App() {
+      const [tab, setTab] = useState("sim");
+      return (
+        <div className="min-h-screen w-full text-zinc-100 selection:bg-amber-400 selection:text-zinc-950"
+          style={{ background: "radial-gradient(130% 90% at 18% -10%, #16212f 0%, #0a0e14 55%, #06080c 100%)", fontFamily: "'DM Sans', system-ui, sans-serif" }}>
+          <style>{`@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap');
+            @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+            .mono{font-family:'JetBrains Mono',monospace}
+            .grot{font-family:'Space Grotesk',sans-serif}
+            .noscroll::-webkit-scrollbar{display:none}
+            @keyframes flow{0%{stroke-dashoffset:24}100%{stroke-dashoffset:0}}
+            @keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+            @keyframes scanline{0%{top:6%}50%{top:90%}100%{top:6%}}
+          `}</style>
+
+          <Header />
+
+          <div className="sticky top-0 z-30 backdrop-blur-xl bg-[#0a0e14]/85 border-b border-white/5">
+            <div className="max-w-3xl mx-auto flex gap-1 px-3 py-2 overflow-x-auto noscroll" style={{ scrollbarWidth: "none" }}>
+              {TABS.map((t) => {
+                const I = t.icon, on = tab === t.id;
+                return (
+                  <button key={t.id} onClick={() => setTab(t.id)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex-shrink-0 transition-all ${on ? "text-zinc-950 shadow-lg shadow-amber-500/20" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"}`}
+                    style={on ? { background: "linear-gradient(135deg,#f5c542,#e0991f)" } : {}}>
+                    <I className="w-3.5 h-3.5" /> {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <main className="max-w-3xl mx-auto px-4 py-6 pb-24">
+            {tab === "sim" && <Simulator />}
+            {tab === "arch" && <Arch />}
+            {tab === "stack" && <Stack />}
+            {tab === "tiers" && <Tiers />}
+            {tab === "roadmap" && <Roadmap />}
+            {tab === "edge" && <Edge />}
+            {tab === "model" && <Business />}
+            {tab === "ethics" && <Ethics />}
+          </main>
+
+          <footer className="border-t border-white/5 py-8 text-center">
+            <div className="grot font-bold text-amber-400 tracking-tight">NapoleãoTec ERP · Plano de Arquitetura</div>
+            <p className="text-zinc-500 text-xs mt-2 max-w-md mx-auto px-4 leading-relaxed">
+              Documento de planeamento. Valores fiscais são ilustrativos — confirma sempre na AGT (ou autoridade do país). Conformidade legal e certificação são pré-requisitos de venda.
+            </p>
+          </footer>
+        </div>
+      );
+    }
+
+    function Header() {
+      return (
+        <header className="relative overflow-hidden border-b border-white/5">
+          <div className="absolute inset-0 opacity-[0.13]" style={{ backgroundImage: "linear-gradient(#2a3850 1px,transparent 1px),linear-gradient(90deg,#2a3850 1px,transparent 1px)", backgroundSize: "38px 38px", maskImage: "radial-gradient(ellipse 70% 100% at 22% 0%,#000,transparent 70%)" }} />
+          <div className="relative max-w-3xl mx-auto px-4 pt-9 pb-7">
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-11 h-11 rounded-xl grid place-items-center text-xl shadow-lg shadow-amber-500/30" style={{ background: "linear-gradient(135deg,#f5c542,#d4880f)" }}>⚙️</div>
+              <div>
+                <div className="grot text-[15px] font-bold tracking-tight">NapoleãoTec <span className="text-amber-400">ERP</span></div>
+                <div className="mono text-[10px] text-zinc-500 tracking-widest uppercase">plano técnico · v3 · arquitetura + roadmap</div>
+              </div>
+              <span className="ml-auto mono text-[10px] text-emerald-400 border border-emerald-500/40 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+                <Dot className="w-3 h-3" style={{ animation: "pulse 1.8s infinite" }} /> offline-first
+              </span>
+            </div>
+            <h1 className="grot text-3xl sm:text-[2.4rem] font-bold leading-[1.04] tracking-tight max-w-[20ch]">
+              Um ERP que se <span className="text-amber-400">adapta</span>, calcula impostos e <span className="text-emerald-400">explica</span>.
+            </h1>
+            <p className="text-zinc-400 text-sm mt-3 max-w-xl leading-relaxed">
+              O plano completo: arquitetura em camadas, pilha tecnológica realista, adaptação automática ao hardware, roadmap modular faseado e o modelo de negócio — construído passo a passo, sozinho, a partir do zero.
+            </p>
+            <div className="flex flex-wrap gap-5 mt-5">
+              {[["1", "base de código"], ["3 tiers", "de hardware"], ["~24 mês", "ao MVP vendável"], ["Multi-país", "pacotes fiscais"]].map(([v, l], i) => (
+                <div key={i}><div className="grot text-amber-400 font-bold text-lg leading-none">{v}</div><div className="text-zinc-500 text-[11px] mt-0.5">{l}</div></div>
+              ))}
+            </div>
+          </div>
+        </header>
+      );
+    }
+
+    const Section = ({ kicker, title, children }) => (
+      <div className="mb-6">
+        {kicker && <div className="mono text-[10px] text-amber-400 tracking-[0.2em] uppercase mb-1.5">{kicker}</div>}
+        {title && <h2 className="grot text-xl font-bold tracking-tight mb-3">{title}</h2>}
+        {children}
+      </div>
+    );
+    const Card = ({ children, className = "", accent }) => (
+      <div className={`rounded-2xl border border-white/8 bg-white/[0.03] ${accent ? "border-l-2" : ""} ${className}`} style={accent ? { borderLeftColor: accent } : {}}>{children}</div>
+    );
+
+    // --- Tabela IRT 2026 (escalões) ---
+    const IRT = [
+      { n: 1, min: 0, max: 150000, taxa: 0, pf: 0 },
+      { n: 2, min: 150001, max: 200000, taxa: 0.16, pf: 12500 },
+      { n: 3, min: 200001, max: 300000, taxa: 0.18, pf: 31250 },
+      { n: 4, min: 300001, max: 500000, taxa: 0.19, pf: 49250 },
+      { n: 5, min: 500001, max: 1000000, taxa: 0.20, pf: 87250 },
+      { n: 6, min: 1000001, max: 1500000, taxa: 0.21, pf: 187250 },
+      { n: 7, min: 1500001, max: 2000000, taxa: 0.22, pf: 292250 },
+      { n: 8, min: 2000001, max: 2500000, taxa: 0.23, pf: 402250 },
+      { n: 9, min: 2500001, max: 5000000, taxa: 0.24, pf: 517250 },
+      { n: 10, min: 5000001, max: 10000000, taxa: 0.245, pf: 1117250 },
+      { n: 11, min: 10000001, max: Infinity, taxa: 0.25, pf: 2342250 },
+    ];
+    function calcIRT(r) {
+      const e = IRT.find((x) => r <= x.max) || IRT[IRT.length - 1];
+      return e.n === 1 ? 0 : e.pf + (r - e.min) * e.taxa;
+    }
+
+    function motorFiscal({ fat, custos, salarios, nFunc, exporta, imoveis, veiculos, capital }) {
+      const margem = Math.max(0, fat - custos);
+      const ivaVendas = fat * 0.14;
+      const ivaCompras = custos * 0.14;
+      const iva = Math.max(0, ivaVendas - ivaCompras);
+      const industrial = margem * 0.25;
+      const salMedio = nFunc > 0 ? salarios / nFunc : 0;
+      const irt = calcIRT(salMedio) * nFunc;
+      const inssEmp = salarios * 0.08;
+      const inssTrab = salarios * 0.03;
+      const selo = fat * 0.007;
+      const predial = imoveis * 0.25 / 12 * 0.01 * 100;
+      const ipuMensal = imoveis * 0.005 / 12;
+      const iac = capital * 0.10 / 12;
+      const ivm = veiculos;
+      const consumo = exporta ? 0 : fat * 0.02;
+      return {
+        margem,
+        taxes: [
+          { id: "iva", n: "IVA (14%)", v: iva, due: "dia 20", c: "#34d399", base: "IVA das vendas menos IVA das compras.", lei: "Código do IVA" },
+          { id: "ind", n: "Imposto Industrial (25%)", v: industrial, due: "anual/PPC", c: "#f5c542", base: "25% sobre o lucro tributável do período.", lei: "CII" },
+          { id: "irt", n: "IRT (funcionários)", v: irt, due: "dia 15", c: "#a78bfa", base: "Retido na fonte por escalão salarial.", lei: "Código do IRT" },
+          { id: "inssE", n: "Seg. Social — empresa (8%)", v: inssEmp, due: "dia 10", c: "#38bdf8", base: "Contribuição patronal sobre salários.", lei: "INSS" },
+          { id: "inssT", n: "Seg. Social — trabalhador (3%)", v: inssTrab, due: "dia 10", c: "#22d3ee", base: "Descontado ao trabalhador e entregue.", lei: "INSS" },
+          { id: "selo", n: "Imposto de Selo", v: selo, due: "dia 20", c: "#fb7185", base: "Sobre recibos, contratos e operações.", lei: "Código do Selo" },
+          { id: "ipu", n: "Imposto Predial (IPU)", v: ipuMensal, due: "trimestral", c: "#f97316", base: "Sobre imóveis detidos pela empresa.", lei: "CIP" },
+          { id: "iac", n: "Imp. Aplicação Capitais", v: iac, due: "mensal", c: "#c084fc", base: "Sobre juros, dividendos e royalties.", lei: "CIAC" },
+          { id: "ivm", n: "Imp. s/ Veículos (IVM)", v: ivm / 12, due: "anual", c: "#60a5fa", base: "Por viatura, conforme cilindrada/tipo.", lei: "CISV" },
+          { id: "iec", n: "Imp. Especial Consumo", v: consumo, due: "mensal", c: "#facc15", base: "Setores específicos (bebidas, tabaco...).", lei: "IEC" },
+        ],
+      };
+    }
+
+    function Simulator() {
+      const [fat, setFat] = useState(8000000);
+      const [custos, setCustos] = useState(4500000);
+      const [salarios, setSalarios] = useState(1800000);
+      const [nFunc, setNFunc] = useState(6);
+      const [veiculos, setVeiculos] = useState(120000);
+      const [imoveis, setImoveis] = useState(25000000);
+      const [capital, setCapital] = useState(500000);
+      const [exporta, setExporta] = useState(false);
+      const [running, setRunning] = useState(true);
+      const [tick, setTick] = useState(0);
+
+      useEffect(() => {
+        if (!running) return;
+        const t = setInterval(() => setTick((x) => x + 1), 1500);
+        return () => clearInterval(t);
+      }, [running]);
+
+      const liveFat = useMemo(() => {
+        const wobble = Math.sin(tick / 3) * 0.04 + (tick % 7 === 0 ? 0.03 : 0);
+        return Math.round(fat * (1 + wobble));
+      }, [fat, tick]);
+
+      const { margem, taxes } = useMemo(
+        () => motorFiscal({ fat: liveFat, custos, salarios, nFunc, exporta, imoveis, veiculos, capital }),
+        [liveFat, custos, salarios, nFunc, exporta, imoveis, veiculos, capital]
+      );
+      const totalImp = taxes.reduce((s, t) => s + t.v, 0);
+      const lucroLiq = liveFat - custos - salarios - totalImp;
+      const margemPct = liveFat ? (margem / liveFat) * 100 : 0;
+
+      return (
+        <React.Fragment>
+          <Card className="p-4 mb-5" accent="#f5c542">
+            <div className="flex items-center gap-2 mb-1.5">
+              <Play className="w-4 h-4 text-amber-400" />
+              <span className="mono text-[10px] text-amber-400 tracking-widest uppercase">o diferencial · motor a correr ao vivo</span>
+            </div>
+            <p className="text-zinc-300 text-sm leading-relaxed">
+              Move os controlos e vê o negócio recalcular <b className="text-zinc-100">todos os impostos, custos, lucro, stock e previsões em tempo real</b>. A IA deteta erros, e o sistema dispara as notificações que o empresário receberia.
+            </p>
+          </Card>
+
+          <Card className="p-4 mb-5">
+            <div className="flex items-center justify-between mb-3">
+              <span className="mono text-[10px] text-zinc-500 tracking-widest uppercase flex items-center gap-1.5">
+                <Dot className="w-3 h-3 text-emerald-400" style={{ animation: "pulse 1.4s infinite" }} /> painel · este mês · 🇦🇴
+              </span>
+              <button onClick={() => setRunning((r) => !r)} className="flex items-center gap-1.5 mono text-[10px] font-bold px-2.5 py-1 rounded-md text-zinc-950" style={{ background: "#f5c542" }}>
+                {running ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />} {running ? "pausar" : "correr"}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <KPI label="Faturação" v={liveFat} c="#34d399" live={running} />
+              <KPI label="Impostos totais" v={totalImp} c="#fb7185" />
+              <KPI label="Margem bruta" v={margem} c="#f5c542" sub={margemPct.toFixed(0) + "%"} />
+              <KPI label="Lucro líquido" v={lucroLiq} c={lucroLiq >= 0 ? "#38bdf8" : "#fb7185"} />
+            </div>
+          </Card>
+
+          <Section kicker="parâmetros do negócio · ajusta e vê recalcular">
+            <div className="grid grid-cols-2 gap-2.5">
+              <Range label="Faturação mensal" v={fat} set={setFat} min={500000} max={50000000} step={250000} />
+              <Range label="Custos / compras" v={custos} set={setCustos} min={0} max={40000000} step={250000} c="#fb7185" />
+              <Range label="Massa salarial" v={salarios} set={setSalarios} min={0} max={20000000} step={50000} c="#a78bfa" />
+              <Range label="Nº funcionários" v={nFunc} set={setNFunc} min={0} max={100} step={1} unit="" c="#38bdf8" />
+              <Range label="Imóveis (valor)" v={imoveis} set={setImoveis} min={0} max={200000000} step={1000000} c="#f97316" />
+              <Range label="Capital aplicado" v={capital} set={setCapital} min={0} max={20000000} step={100000} c="#c084fc" />
+            </div>
+            <button onClick={() => setExporta((e) => !e)} className={`mt-3 w-full text-xs font-semibold py-2 rounded-lg border transition ${exporta ? "border-emerald-500/50 text-emerald-400 bg-emerald-500/10" : "border-white/10 text-zinc-400"}`}>
+              {exporta ? "✓ Empresa exportadora (isenções aplicadas)" : "Empresa exportadora? (toca para ativar isenções)"}
+            </button>
+          </Section>
+
+          <Section kicker="motor fiscal · TODOS os impostos aplicáveis" title="Cálculo automático e rastreável">
+            <div className="space-y-2">
+              {taxes.map((t) => (
+                <div key={t.id} className="rounded-xl bg-white/[0.03] border border-white/8 p-3 border-l-2" style={{ borderLeftColor: t.c }}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold" style={{ color: t.c }}>{t.n}</span>
+                    <span className="mono text-sm font-bold text-zinc-100">{kz(t.v)}</span>
+                  </div>
+                  <div className="flex items-center justify-between mt-1 flex-wrap gap-x-2">
+                    <span className="text-zinc-400 text-[11px] flex gap-1.5 leading-relaxed"><Lightbulb className="w-3 h-3 text-amber-400 flex-shrink-0 mt-0.5" />{t.base}</span>
+                    <span className="mono text-[9px] text-zinc-500 whitespace-nowrap">vence {t.due} · {t.lei}</span>
+                  </div>
+                </div>
+              ))}
+              <div className="rounded-xl p-3 flex items-center justify-between" style={{ background: "linear-gradient(135deg,#f5c54222,#e0991f11)", border: "1px solid #f5c54240" }}>
+                <span className="grot font-bold text-sm text-amber-300">Total a pagar ao Estado</span>
+                <span className="mono text-base font-bold text-amber-300">{kz(totalImp)}</span>
+              </div>
+            </div>
+            <p className="text-zinc-500 text-[10px] mt-2 leading-relaxed">Taxas e bases simplificadas para demonstração. O produto final usa as regras exatas e atualizadas da AGT por escalão, setor e regime.</p>
+          </Section>
+
+          <ScenarioPanel base={liveFat} margemPct={margemPct} />
+          <OCRPanel />
+          <AIErrors />
+          <StockPanel />
+          <TreasuryPanel fat={liveFat} custos={custos} salarios={salarios} impostos={totalImp} />
+          <NotifyPanel taxes={taxes} total={totalImp} lucro={lucroLiq} fat={liveFat} />
+        </React.Fragment>
+      );
+    }
+
+    function KPI({ label, v, c, sub, live }) {
+      return (
+        <div className="rounded-xl bg-white/[0.03] border border-white/8 p-2.5">
+          <div className="mono text-[9px] text-zinc-500 uppercase tracking-wider flex items-center gap-1">
+            {label} {live && <Dot className="w-2.5 h-2.5 text-emerald-400" style={{ animation: "pulse 1.2s infinite" }} />}
+          </div>
+          <div className="mono text-sm font-bold mt-0.5 leading-tight" style={{ color: c }}>{kz(v)}</div>
+          {sub && <div className="mono text-[9px] text-zinc-500 mt-0.5">margem {sub}</div>}
+        </div>
+      );
+    }
+
+    function Range({ label, v, set, min, max, step, c = "#f5c542", unit }) {
+      return (
+        <div className="rounded-xl bg-white/[0.03] border border-white/8 p-3">
+          <div className="mono text-[10px] text-zinc-500 uppercase tracking-wider">{label}</div>
+          <div className="mono text-sm font-bold mt-0.5" style={{ color: c }}>{unit === "" ? fmt(v) : kz(v)}</div>
+          <input type="range" min={min} max={max} step={step} value={v} onChange={(e) => set(+e.target.value)}
+            className="w-full mt-2" style={{ accentColor: c }} />
+        </div>
+      );
+    }
+
+    function ScenarioPanel({ base, margemPct }) {
+      const scen = [
+        { t: "Pessimista", g: -0.08, c: "#fb7185" },
+        { t: "Realista", g: 0.05, c: "#f5c542" },
+        { t: "Otimista", g: 0.14, c: "#34d399" },
+      ];
+      const months = 6;
+      const W = 320, H = 120, pad = 8;
+      const series = scen.map((s) => Array.from({ length: months }, (_, i) => base * Math.pow(1 + s.g, i)));
+      const maxV = Math.max(...series.flat());
+      const x = (i) => pad + (i * (W - pad * 2)) / (months - 1);
+      const y = (val) => H - pad - (val / maxV) * (H - pad * 2);
+      const path = (arr) => arr.map((val, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(val).toFixed(1)}`).join(" ");
+      return (
+        <Section kicker="IA preditiva · 3 cenários a 6 meses" title="Previsão de faturação">
+          <Card className="p-4">
+            <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 130 }}>
+              {scen.map((s, i) => (
+                <g key={i}>
+                  <path d={path(series[i])} fill="none" stroke={s.c} strokeWidth="2" strokeDasharray={i === 1 ? "0" : "4 3"} />
+                  {series[i].map((val, j) => <circle key={j} cx={x(j)} cy={y(val)} r="2" fill={s.c} />)}
+                </g>
+              ))}
+            </svg>
+            <div className="flex gap-4 mt-1 mono text-[10px] flex-wrap">
+              {scen.map((s, i) => (
+                <span key={i} style={{ color: s.c }}>● {s.t} {(s.g * 100 > 0 ? "+" : "") + (s.g * 100).toFixed(0)}%/mês</span>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-2 mt-3">
+              {scen.map((s, i) => (
+                <div key={i} className="rounded-lg bg-white/[0.03] border border-white/8 p-2 text-center">
+                  <div className="mono text-[9px] text-zinc-500">daqui a 6 meses</div>
+                  <div className="mono text-xs font-bold mt-0.5" style={{ color: s.c }}>{kz(series[i][months - 1])}</div>
+                </div>
+              ))}
+            </div>
+            <p className="text-zinc-400 text-xs mt-3 leading-relaxed flex gap-1.5">
+              <Brain className="w-3.5 h-3.5 text-violet-400 flex-shrink-0 mt-0.5" />
+              A IA aprende com o teu histórico e ajusta os cenários. Com margem atual de <b className="text-zinc-100">{margemPct.toFixed(0)}%</b>, sugere manter o cenário realista e cortar custos não essenciais.
+            </p>
+          </Card>
+        </Section>
+      );
+    }
+
+    function AIErrors() {
+      const [fixed, setFixed] = useState([]);
+      const anomalies = [
+        { id: 1, sev: "alto", t: "Fatura #1042 duplicada", d: "Mesmo cliente, valor e dia da #1039. Sugere anular uma.", c: "#fb7185" },
+        { id: 2, sev: "médio", t: "IVA fora do padrão", d: "Margem de 3% vs média de 22%. Verifica o preço de custo.", c: "#f5c542" },
+        { id: 3, sev: "baixo", t: "12 despesas por classificar", d: "A IA propõe 'Combustível' (94% de confiança).", c: "#38bdf8" },
+        { id: 4, sev: "médio", t: "NIF de cliente inválido", d: "Formato incorreto na fatura #1051. Corrigir antes de submeter.", c: "#f97316" },
+      ];
+      const list = anomalies.filter((a) => !fixed.includes(a.id));
+      return (
+        <Section kicker="IA em funcionamento · deteção e correção" title="A IA apanha o que escapa">
+          {list.length === 0 ? (
+            <Card className="p-5 text-center" accent="#34d399">
+              <Check className="w-7 h-7 text-emerald-400 mx-auto mb-2" />
+              <p className="text-emerald-400 text-sm font-semibold">Tudo corrigido. Contabilidade consistente.</p>
+              <button onClick={() => setFixed([])} className="mono text-[10px] text-zinc-500 mt-2 underline">repor demonstração</button>
+            </Card>
+          ) : (
+            <div className="space-y-2.5">
+              {list.map((a) => (
+                <Card key={a.id} className="p-3.5 flex gap-3 items-center" accent={a.c}>
+                  <AlertIcon c={a.c} />
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-semibold text-zinc-100">{a.t}</span>
+                      <span className="mono text-[9px] px-1.5 py-0.5 rounded-full uppercase" style={{ background: a.c + "22", color: a.c }}>{a.sev}</span>
+                    </div>
+                    <p className="text-zinc-400 text-xs mt-1 leading-relaxed">{a.d}</p>
+                  </div>
+                  <button onClick={() => setFixed((f) => [...f, a.id])} className="self-center text-zinc-950 mono text-[10px] font-bold px-2.5 py-1.5 rounded-md whitespace-nowrap" style={{ background: a.c }}>corrigir ✓</button>
+                </Card>
+              ))}
+            </div>
+          )}
+        </Section>
+      );
+    }
+    const AlertIcon = ({ c }) => (
+      <svg viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 flex-shrink-0">
+        <path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12" y2="17" />
+      </svg>
+    );
+
+    function StockPanel() {
+      const items = [
+        { n: "Arroz 5kg", qt: 4, min: 20, val: "—", st: "baixo" },
+        { n: "Óleo 1L", qt: 0, min: 15, val: "—", st: "esgotado" },
+        { n: "Leite (lote A12)", qt: 38, min: 10, val: "expira em 6 dias", st: "expira" },
+        { n: "Açúcar 1kg", qt: 120, min: 30, val: "—", st: "ok" },
+      ];
+      const cor = { baixo: "#f5c542", esgotado: "#fb7185", expira: "#f97316", ok: "#34d399" };
+      const rotulo = { baixo: "stock baixo", esgotado: "esgotado", expira: "a expirar", ok: "ok" };
+      return (
+        <Section kicker="controlo de stock & inventário" title="Alertas automáticos">
+          <div className="space-y-2">
+            {items.map((it, i) => (
+              <Card key={i} className="p-3 flex items-center gap-3" accent={cor[it.st]}>
+                <Box className="w-4 h-4 flex-shrink-0" style={{ color: cor[it.st] }} />
+                <div className="flex-1">
+                  <div className="text-sm font-semibold text-zinc-100">{it.n}</div>
+                  <div className="mono text-[10px] text-zinc-500">qtd {it.qt} · mínimo {it.min}{it.val !== "—" ? " · " + it.val : ""}</div>
+                </div>
+                <span className="mono text-[9px] px-2 py-0.5 rounded-full uppercase font-bold" style={{ background: cor[it.st] + "22", color: cor[it.st] }}>{rotulo[it.st]}</span>
+              </Card>
+            ))}
+          </div>
+          <p className="text-zinc-400 text-xs mt-2 leading-relaxed flex gap-1.5">
+            <Bell className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
+            Quando um produto chega ao mínimo, esgota ou está perto da validade, o sistema avisa e sugere a reposição automática.
+          </p>
+        </Section>
+      );
+    }
+
+    function NotifyPanel({ taxes, total, lucro, fat }) {
+      const [sent, setSent] = useState(false);
+      const iva = taxes.find((t) => t.id === "iva");
+      const irt = taxes.find((t) => t.id === "irt");
+      const msgs = [
+        { ch: "SMS", c: "#34d399", txt: `NapoleãoTec: Este mês deves ${kz(total)} em impostos. IVA ${kz(iva.v)} vence dia 20. Abre a app para detalhes.` },
+        { ch: "Email", c: "#38bdf8", txt: `Resumo mensal: faturaste ${kz(fat)}, lucro líquido ${kz(lucro)}. IRT a entregar à AGT: ${kz(irt.v)} (dia 15).` },
+        { ch: "Ecrã (Admin)", c: "#f5c542", txt: `3 prazos fiscais nos próximos 10 dias. Total a provisionar: ${kz(total)}.` },
+      ];
+      return (
+        <Section kicker="notificações automáticas ao empresário" title="O sistema avisa-te antes do prazo">
+          <Card className="p-4">
+            <div className="space-y-2.5">
+              {msgs.map((m, i) => (
+                <div key={i} className="rounded-xl bg-white/[0.03] border border-white/8 p-3 border-l-2" style={{ borderLeftColor: m.c }}>
+                  <div className="flex items-center gap-2 mb-1">
+                    {m.ch === "Email" ? <Mail className="w-3.5 h-3.5" style={{ color: m.c }} /> : m.ch === "SMS" ? <Bell className="w-3.5 h-3.5" style={{ color: m.c }} /> : <Activity className="w-3.5 h-3.5" style={{ color: m.c }} />}
+                    <span className="mono text-[10px] uppercase font-bold tracking-wider" style={{ color: m.c }}>{m.ch}</span>
+                    {sent && <span className="mono text-[9px] text-emerald-400 ml-auto">✓ enviado</span>}
+                  </div>
+                  <p className="text-zinc-300 text-xs leading-relaxed">{m.txt}</p>
+                </div>
+              ))}
+            </div>
+            <button onClick={() => setSent(true)} disabled={sent}
+              className="mt-3 w-full text-zinc-950 grot font-bold text-sm py-2.5 rounded-xl transition disabled:opacity-50"
+              style={{ background: "linear-gradient(135deg,#f5c542,#e0991f)" }}>
+              {sent ? "Notificações enviadas ✓" : "Disparar notificações agora"}
+            </button>
+            <p className="text-zinc-500 text-[10px] mt-2 leading-relaxed">Demonstração. No produto, os envios são agendados automaticamente por SMS, email e alerta no ecrã, conforme os prazos da AGT.</p>
+          </Card>
+        </Section>
+      );
+    }
+
+    function OCRPanel() {
+      const [stage, setStage] = useState("idle"); // idle | scanning | done
+      useEffect(() => {
+        if (stage !== "scanning") return;
+        const t = setTimeout(() => setStage("done"), 2200);
+        return () => clearTimeout(t);
+      }, [stage]);
+      const fields = [
+        { k: "Fornecedor", v: "Distribuidora Kwanza, Lda", conf: 98 },
+        { k: "NIF", v: "5417028391", conf: 99 },
+        { k: "Nº fatura", v: "FT 2026/0451", conf: 97 },
+        { k: "Data", v: "27/06/2026", conf: 96 },
+        { k: "Base tributável", v: "412.500 Kz", conf: 95 },
+        { k: "IVA (14%)", v: "57.750 Kz", conf: 99 },
+        { k: "Total", v: "470.250 Kz", conf: 99 },
+      ];
+      return (
+        <Section kicker="OCR · ler fatura pela câmara" title="Lança a fatura sem digitar">
+          <Card className="p-4">
+            <div className="flex gap-3 flex-col sm:flex-row">
+              <div className="relative rounded-xl overflow-hidden border border-white/10 flex-shrink-0 mx-auto" style={{ width: 150, height: 190, background: "linear-gradient(160deg,#1a2433,#0d131c)" }}>
+                <div className="absolute inset-3 rounded bg-white/[0.06] p-2">
+                  {["w-3/4", "w-1/2", "w-2/3", "w-1/3", "w-5/6", "w-1/2", "w-2/5"].map((w, i) => (
+                    <div key={i} className={`h-1.5 ${w} bg-white/15 rounded mb-1.5`} />
+                  ))}
+                  <div className="mt-2 h-px bg-white/10" />
+                  <div className="h-2 w-1/2 bg-amber-400/30 rounded mt-2" />
+                </div>
+                {["top-2 left-2 border-t-2 border-l-2", "top-2 right-2 border-t-2 border-r-2", "bottom-2 left-2 border-b-2 border-l-2", "bottom-2 right-2 border-b-2 border-r-2"].map((c, i) => (
+                  <div key={i} className={`absolute w-5 h-5 ${c}`} style={{ borderColor: "#f5c542" }} />
+                ))}
+                {stage === "scanning" && (
+                  <div className="absolute left-0 right-0 h-0.5" style={{ background: "#34d399", boxShadow: "0 0 8px #34d399", animation: "scanline 1.1s ease-in-out infinite" }} />
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                {stage === "idle" && (
+                  <div className="h-full flex flex-col justify-center">
+                    <p className="text-zinc-400 text-xs leading-relaxed mb-3">Aponta a câmara à fatura impressa. A IA lê e preenche os campos automaticamente — adeus digitação manual.</p>
+                    <button onClick={() => setStage("scanning")} className="text-zinc-950 grot font-bold text-sm py-2.5 rounded-xl" style={{ background: "linear-gradient(135deg,#f5c542,#e0991f)" }}>📷 Digitalizar fatura</button>
+                  </div>
+                )}
+                {stage === "scanning" && (
+                  <div className="h-full flex items-center justify-center">
+                    <span className="mono text-xs text-emerald-400" style={{ animation: "pulse 1s infinite" }}>a ler texto (OCR)…</span>
+                  </div>
+                )}
+                {stage === "done" && (
+                  <div>
+                    <div className="flex items-center gap-1.5 mb-2"><Check className="w-4 h-4 text-emerald-400" /><span className="mono text-[10px] text-emerald-400 uppercase tracking-wider">extraído · confirma e grava</span></div>
+                    <div className="space-y-1">
+                      {fields.map((f, i) => (
+                        <div key={i} className="flex items-center justify-between gap-2 text-xs">
+                          <span className="text-zinc-500">{f.k}</span>
+                          <span className="mono text-zinc-100 font-semibold truncate">{f.v}</span>
+                          <span className="mono text-[9px]" style={{ color: f.conf >= 98 ? "#34d399" : "#f5c542" }}>{f.conf}%</span>
+                        </div>
+                      ))}
+                    </div>
+                    <button onClick={() => setStage("idle")} className="mt-3 w-full text-zinc-950 grot font-bold text-xs py-2 rounded-lg" style={{ background: "#34d399" }}>Gravar lançamento ✓</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </Card>
+        </Section>
+      );
+    }
+
+    function TreasuryPanel({ fat, custos, salarios, impostos }) {
+      const saldoInicial = 3500000;
+      const months = ["Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+      const rows = useMemo(() => {
+        let saldo = saldoInicial;
+        return months.map((m, i) => {
+          const entradas = Math.round(fat * (1 + i * 0.03));
+          const saidas = Math.round((custos + salarios + impostos) * (1 + i * 0.015));
+          const fluxo = entradas - saidas;
+          saldo += fluxo;
+          return { m, entradas, saidas, fluxo, saldo };
+        });
+      }, [fat, custos, salarios, impostos]);
+      const maxAbs = Math.max(...rows.map((r) => Math.abs(r.saldo)), 1);
+      return (
+        <Section kicker="mapa de tesouraria · 6 meses" title="Vês o dinheiro antes de ele faltar">
+          <Card className="p-4">
+            <div className="overflow-x-auto noscroll">
+              <table className="w-full text-xs mono">
+                <thead>
+                  <tr className="text-zinc-500 text-left">
+                    <th className="font-normal pb-2">Mês</th>
+                    <th className="font-normal pb-2 text-right">Entradas</th>
+                    <th className="font-normal pb-2 text-right">Saídas</th>
+                    <th className="font-normal pb-2 text-right">Fluxo</th>
+                    <th className="font-normal pb-2 text-right">Saldo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, i) => (
+                    <tr key={i} className="border-t border-white/5">
+                      <td className="py-1.5 text-zinc-300">{r.m}</td>
+                      <td className="py-1.5 text-right text-emerald-400">{fmt(r.entradas)}</td>
+                      <td className="py-1.5 text-right text-rose-400">{fmt(r.saidas)}</td>
+                      <td className="py-1.5 text-right" style={{ color: r.fluxo >= 0 ? "#34d399" : "#fb7185" }}>{r.fluxo >= 0 ? "+" : ""}{fmt(r.fluxo)}</td>
+                      <td className="py-1.5 text-right font-bold" style={{ color: r.saldo >= 0 ? "#f5c542" : "#fb7185" }}>{fmt(r.saldo)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex items-end gap-1.5 mt-4 h-20">
+              {rows.map((r, i) => (
+                <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                  <div className="w-full rounded-t" style={{ height: `${Math.max(4, (Math.abs(r.saldo) / maxAbs) * 64)}px`, background: r.saldo >= 0 ? "linear-gradient(180deg,#f5c542,#e0991f)" : "#fb7185" }} />
+                  <span className="mono text-[9px] text-zinc-500">{r.m}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-zinc-400 text-xs mt-3 leading-relaxed flex gap-1.5">
+              <Coins className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
+              {rows.some((r) => r.saldo < 0)
+                ? <span><b className="text-rose-400">Atenção:</b> a IA prevê saldo negativo num dos meses. Sugere antecipar recebimentos ou adiar despesas não essenciais.</span>
+                : <span>A IA projeta a tesouraria com base nas entradas e saídas previstas — e avisa-te <b className="text-zinc-100">antes</b> de o dinheiro faltar.</span>}
+            </p>
+          </Card>
+        </Section>
+      );
+    }
+
+    function Arch() {
+      const layers = [
+        { c: "#f5c542", t: "Apresentação · UI", sub: "Web (PWA) · Android · iOS · Desktop", d: "Um só design responsivo que se reduz a HTML/CSS puro em aparelhos antigos. Câmara + OCR no telemóvel." },
+        { c: "#34d399", t: "Lógica de Negócio", sub: "Faturação · Stock · RH · Contabilidade", d: "Regras independentes do país. Emite faturas (passadas/futuras), controla inventário, valida lançamentos." },
+        { c: "#a78bfa", t: "Motor Fiscal (plugável)", sub: "1 motor + N pacotes de país", d: "IVA, Imp. Industrial, IRT, INSS, Imp. de Selo, IVM... Cada país é um pacote de regras carregável." },
+        { c: "#38bdf8", t: "Camada de IA", sub: "Previsão · anomalias · CRM · sentimento", d: "Modelos leves no aparelho; treino pesado na nuvem quando há internet e CPU livre." },
+        { c: "#fb7185", t: "Dados & Sincronização", sub: "SQLite local ↔ nuvem", d: "Offline-first com fila de sincronização e resolução de conflitos. Backup automático ao ligar." },
+        { c: "#94a3b8", t: "Integrações", sub: "Bancos · SAP · Primavera · SMS/Email", d: "Conetores via API. Internet banking, conciliação, notificações e exportação para sistemas grandes." },
+      ];
+      return (
+        <React.Fragment>
+          <Card className="p-4 mb-5" accent="#f5c542">
+            <p className="text-zinc-300 text-sm leading-relaxed">
+              A chave é <b className="text-zinc-100">uma base de código com camadas separadas</b>. Cada camada é um módulo que construímos e testamos isolado — por isso conseguimos avançar semana a semana sem partir o resto. O motor fiscal é universal e cada país entra como um <b className="text-amber-300">pacote plugável</b>: assim escala para o mundo sem reescrever tudo.
+            </p>
+          </Card>
+
+          <Section kicker="stack de camadas · de cima para baixo">
+            <div className="relative">
+              {layers.map((l, i) => (
+                <div key={i} className="relative">
+                  <Card className="p-3.5 mb-2 flex gap-3 items-start" accent={l.c}>
+                    <div className="w-8 h-8 rounded-lg grid place-items-center flex-shrink-0 mono text-xs font-bold" style={{ background: l.c + "1a", color: l.c }}>{i + 1}</div>
+                    <div className="flex-1">
+                      <div className="flex items-baseline justify-between gap-2 flex-wrap">
+                        <span className="grot font-bold text-sm" style={{ color: l.c }}>{l.t}</span>
+                        <span className="mono text-[10px] text-zinc-500">{l.sub}</span>
+                      </div>
+                      <p className="text-zinc-400 text-xs mt-1 leading-relaxed">{l.d}</p>
+                    </div>
+                  </Card>
+                  {i < layers.length - 1 && <div className="ml-7 -mt-1 mb-1 text-zinc-600 text-center leading-none">↕</div>}
+                </div>
+              ))}
+            </div>
+          </Section>
+
+          <Card className="p-4" accent="#34d399">
+            <div className="mono text-[10px] text-emerald-400 tracking-widest uppercase mb-2">princípio condutor</div>
+            <p className="text-zinc-300 text-sm leading-relaxed">
+              <b className="text-zinc-100">Offline-first:</b> tudo funciona sem internet, gravando localmente. Quando há ligação, a fila sincroniza, faz backup e treina os modelos — em segundo plano, sem te interromper.
+            </p>
+          </Card>
+        </React.Fragment>
+      );
+    }
+
+    function Stack() {
+      const groups = [
+        { c: "#f5c542", t: "Frontend (1 código, 3 saídas)", items: [["PWA / HTML5 + CSS", "núcleo universal; corre até em browsers antigos"], ["Capacitor", "empacota a mesma web app como Android (.apk) e iOS"], ["Electron / Tauri", "versão desktop Windows e macOS"]] },
+        { c: "#34d399", t: "Backend & Dados", items: [["Node.js ou Python", "API e regras de negócio"], ["SQLite (local) + PostgreSQL (nuvem)", "offline-first + central"], ["Fila de sincronização", "resolução de conflitos e backup"]] },
+        { c: "#a78bfa", t: "IA / Machine Learning", items: [["TensorFlow Lite / ONNX", "modelos leves a correr no aparelho"], ["Tesseract OCR", "ler faturas pela câmara"], ["Treino na nuvem", "previsão de vendas, anomalias, sentimento"]] },
+        { c: "#38bdf8", t: "Integrações & Infra", items: [["APIs de bancos / Multicaixa", "conciliação de pagamentos"], ["Conetores SAP / Primavera", "import/export"], ["Email + SMS gateway", "alertas fiscais"]] },
+      ];
+      return (
+        <React.Fragment>
+          <Card className="p-4 mb-5" accent="#a78bfa">
+            <p className="text-zinc-300 text-sm leading-relaxed">
+              Estas são escolhas <b className="text-zinc-100">gratuitas/open-source</b> e provadas — ideais para quem começa sozinho e sem dinheiro. A regra de ouro: <b className="text-amber-300">escreve a app uma vez como web</b> e empacota-a para cada plataforma, em vez de manter quatro projetos diferentes.
+            </p>
+          </Card>
+          {groups.map((g, i) => (
+            <Section key={i} kicker={g.t}>
+              <div className="grid gap-2">
+                {g.items.map(([k, v], j) => (
+                  <Card key={j} className="p-3 flex gap-3 items-center" accent={g.c}>
+                    <Cpu className="w-4 h-4 flex-shrink-0" style={{ color: g.c }} />
+                    <div><span className="mono text-xs font-semibold text-zinc-100">{k}</span><span className="text-zinc-500 text-xs"> — {v}</span></div>
+                  </Card>
+                ))}
+              </div>
+            </Section>
+          ))}
+        </React.Fragment>
+      );
+    }
+
+    function Tiers() {
+      const [tier, setTier] = useState(2);
+      const tiers = [
+        { lvl: "Tier 1 · Legacy", dev: "Android 4.x · iOS 7 · Win 7", w: "33%", c: "#71809a", feat: ["HTML5 + CSS puro, sem frameworks pesados", "listas paginadas, sem gráficos animados", "IA só na nuvem (aparelho não treina)", "carrega mesmo em 2G"] },
+        { lvl: "Tier 2 · Standard", dev: "Android 5–7 · iOS 9–11", w: "66%", c: "#e0991f", feat: ["JavaScript leve, gráficos simples", "sincronização incremental", "OCR enviado para a nuvem", "cache local generosa"] },
+        { lvl: "Tier 3 · Modern", dev: "Android 8+ · iOS 12+ · Win 10+", w: "100%", c: "#f5c542", feat: ["app completa, tempo real (WebSockets)", "IA local + nuvem, OCR instantâneo", "dashboards ricos e animados", "tudo ligado"] },
+      ];
+      const t = tiers[tier - 1];
+      return (
+        <React.Fragment>
+          <Card className="p-4 mb-5" accent="#f5c542">
+            <p className="text-zinc-300 text-sm leading-relaxed">
+              Ao abrir, a app <b className="text-zinc-100">mede RAM, CPU e velocidade da ligação</b> e escolhe o "tier" certo automaticamente. O mesmo software fica leve no telemóvel velho e poderoso na máquina nova — sem o utilizador configurar nada.
+            </p>
+          </Card>
+          <Card className="p-4">
+            <div className="flex items-center justify-between mb-3">
+              <div className="mono text-[10px] text-zinc-500 tracking-widest uppercase">detetor de hardware · simula</div>
+              <div className="flex gap-1">
+                {[1, 2, 3].map((n) => (
+                  <button key={n} onClick={() => setTier(n)} className={`w-7 h-7 rounded-md mono text-xs font-bold transition ${tier === n ? "text-zinc-950" : "text-zinc-400 bg-white/5"}`} style={tier === n ? { background: t.c } : {}}>{n}</button>
+                ))}
+              </div>
+            </div>
+            <div className="flex items-baseline justify-between mb-1">
+              <span className="grot font-bold text-sm" style={{ color: t.c }}>{t.lvl}</span>
+              <span className="mono text-[10px] text-zinc-500">{t.dev}</span>
+            </div>
+            <div className="h-2 rounded-full bg-white/5 overflow-hidden mb-3">
+              <div className="h-full rounded-full transition-all duration-500" style={{ width: t.w, background: `linear-gradient(90deg,${t.c}99,${t.c})` }} />
+            </div>
+            <ul className="space-y-1.5">
+              {t.feat.map((f, i) => (
+                <li key={i} className="flex gap-2 text-zinc-300 text-xs leading-relaxed"><Check className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" style={{ color: t.c }} />{f}</li>
+              ))}
+            </ul>
+          </Card>
+          <Card className="p-4 mt-4" accent="#38bdf8">
+            <div className="mono text-[10px] text-sky-400 tracking-widest uppercase mb-2">resposta à tua dúvida</div>
+            <p className="text-zinc-300 text-sm leading-relaxed">
+              <b className="text-zinc-100">HTML5 + CSS funciona em Android 4.x, iOS 7 e Windows 7</b> — desde que evitemos recursos modernos demais. Por isso o Tier 1 usa HTML/CSS clássico e nada de frameworks pesados. É exatamente por isto que a estratégia "web primeiro" é a certa para o teu objetivo.
+            </p>
+          </Card>
+        </React.Fragment>
+      );
+    }
+
+    function Roadmap() {
+      const phases = [
+        { c: "#34d399", q: "Fase 1 · Meses 1–3", t: "Fundações", items: ["Aprender o básico (web + base de dados)", "Cadastro de produtos, clientes e stock", "Faturação simples offline (SQLite)"] },
+        { c: "#f5c542", q: "Fase 2 · Meses 4–7", t: "Faturação & Fiscal AO", items: ["Faturas passadas/futuras + numeração", "Motor fiscal Angola (IVA, IRT, Selo, Industrial)", "Alertas de impostos por ecrã/email"] },
+        { c: "#a78bfa", q: "Fase 3 · Meses 8–12", t: "Multi-dispositivo & sync", items: ["Empacotar para Android/iOS/desktop", "Sincronização nuvem + backup automático", "OCR de faturas pela câmara"] },
+        { c: "#38bdf8", q: "Fase 4 · Meses 13–18", t: "Inteligência", items: ["Previsão de vendas e deteção de erros", "CRM + sentimento + atendimento auto", "Multi-utilizador, papéis e departamentos"] },
+        { c: "#fb7185", q: "Fase 5 · Meses 19–24", t: "Escala & conformidade", items: ["Pacotes fiscais de outros países", "Integrações (bancos, SAP, Primavera)", "Certificação AGT + licenciamento Freemium"] },
+      ];
+      return (
+        <React.Fragment>
+          <Card className="p-4 mb-5" accent="#f5c542">
+            <p className="text-zinc-300 text-sm leading-relaxed">
+              Modular e honesto: cada fase entrega algo <b className="text-zinc-100">utilizável por si só</b>. Não esperas 2 anos para ver resultado — ao fim da Fase 2 já tens um faturador fiscal angolano a funcionar. Estimativa realista para um iniciante a tempo parcial: <b className="text-amber-300">~24 meses até uma versão vendável e certificada</b>.
+            </p>
+          </Card>
+          <div className="relative pl-5">
+            <div className="absolute left-[7px] top-1 bottom-1 w-px bg-white/10" />
+            {phases.map((p, i) => (
+              <div key={i} className="relative mb-4">
+                <div className="absolute -left-5 top-1 w-3.5 h-3.5 rounded-full border-2" style={{ borderColor: p.c, background: "#0a0e14" }} />
+                <Card className="p-3.5" accent={p.c}>
+                  <div className="flex items-baseline justify-between gap-2 flex-wrap mb-1.5">
+                    <span className="grot font-bold text-sm" style={{ color: p.c }}>{p.t}</span>
+                    <span className="mono text-[10px] text-zinc-500">{p.q}</span>
+                  </div>
+                  <ul className="space-y-1">
+                    {p.items.map((it, j) => <li key={j} className="flex gap-2 text-zinc-300 text-xs leading-relaxed"><Dot className="w-3 h-3 flex-shrink-0 mt-0.5" style={{ color: p.c }} />{it}</li>)}
+                  </ul>
+                </Card>
+              </div>
+            ))}
+          </div>
+        </React.Fragment>
+      );
+    }
+
+    function Edge() {
+      const ideas = [
+        { i: Scale, c: "#34d399", t: "Consultor fiscal que explica", d: "Não só calcula o imposto — explica em linguagem simples porquê, com a lei na mão. Acaba a dependência de contabilistas opacos." },
+        { i: Brain, c: "#a78bfa", t: "Coach de uso adaptativo", d: "Observa o que já fizeste e sugere o próximo passo. Quem nunca usou ERP fica produtivo no 1.º dia." },
+        { i: Activity, c: "#f5c542", t: "Saúde do negócio em 1 número", d: "Um índice diário (liquidez, stock, impostos a vencer) que diz, em segundos, se o negócio está bem." },
+        { i: WifiOff, c: "#38bdf8", t: "Resiliência total offline", d: "Posto de venda funciona sem rede o dia todo e sincroniza à noite. Pensado para a realidade africana." },
+        { i: Sparkles, c: "#fb7185", t: "Faturação por voz e foto", d: "Dita a venda ou fotografa a fatura — o OCR e a voz preenchem tudo. Menos cliques, menos erros." },
+      ];
+      return (
+        <React.Fragment>
+          <Card className="p-4 mb-5" accent="#fb7185">
+            <p className="text-zinc-300 text-sm leading-relaxed">Onde te diferencias dos grandes (SAP, Primavera): <b className="text-zinc-100">simplicidade radical + consultoria embebida</b>, desenhado para a realidade local e para quem não entende de impostos.</p>
+          </Card>
+          <div className="grid gap-2.5">
+            {ideas.map((p, i) => {
+              const I = p.i;
+              return (
+                <Card key={i} className="p-3.5 flex gap-3" accent={p.c}>
+                  <div className="w-9 h-9 rounded-lg grid place-items-center flex-shrink-0" style={{ background: p.c + "1a" }}><I className="w-5 h-5" style={{ color: p.c }} /></div>
+                  <div><div className="grot font-bold text-sm" style={{ color: p.c }}>{p.t}</div><div className="text-zinc-400 text-xs mt-1 leading-relaxed">{p.d}</div></div>
+                </Card>
+              );
+            })}
+          </div>
+        </React.Fragment>
+      );
+    }
+
+    function Business() {
+      const plans = [
+        { t: "Free", p: "0", d: "Faturação básica + 1 utilizador. Para sempre.", c: "#94a3b8" },
+        { t: "1 mês", p: "—", d: "Todos os módulos, suporte por email.", c: "#38bdf8" },
+        { t: "3 / 6 meses", p: "↓", d: "Desconto progressivo, multi-utilizador.", c: "#34d399" },
+        { t: "12 / 24 meses", p: "↓↓", d: "Melhor preço, integrações e IA completa.", c: "#f5c542" },
+      ];
+      return (
+        <React.Fragment>
+          <Card className="p-4 mb-5" accent="#f5c542">
+            <p className="text-zinc-300 text-sm leading-relaxed">
+              Modelo <b className="text-zinc-100">Freemium honesto</b>: um plano gratuito genuinamente útil que cria confiança, e licenças pagas (1, 3, 6, 12, 24 meses) que desbloqueiam módulos avançados. Ganhas clientes pelo valor — não pela dependência forçada.
+            </p>
+          </Card>
+          <div className="grid gap-2.5">
+            {plans.map((p, i) => (
+              <Card key={i} className="p-3.5 flex items-center gap-3" accent={p.c}>
+                <div className="grot font-bold text-lg w-16" style={{ color: p.c }}>{p.p}</div>
+                <div><div className="grot font-bold text-sm text-zinc-100">{p.t}</div><div className="text-zinc-400 text-xs">{p.d}</div></div>
+              </Card>
+            ))}
+          </div>
+          <Card className="p-4 mt-4" accent="#a78bfa">
+            <div className="mono text-[10px] text-violet-400 tracking-widest uppercase mb-2">sobre o período gratuito de 8 meses</div>
+            <p className="text-zinc-300 text-sm leading-relaxed">
+              Lançar grátis para crescer é ótimo. Mas evita prometer "grátis para sempre" e depois cobrar de surpresa — isso destrói reputação e pode dar problemas legais. Melhor: <b className="text-zinc-100">grátis por 8 meses, comunicado com clareza desde o início</b>, com aviso antecipado antes da cobrança.
+            </p>
+          </Card>
+        </React.Fragment>
+      );
+    }
+
+    function Ethics() {
+      const pts = [
+        { c: "#fb7185", t: "Recolha de dados sempre transparente", d: "Nada de recolher dados 'em segredo'. A lei (e a confiança do cliente) exige consentimento claro e informado, com opção de recusar. Anonimiza antes de treinar a IA." },
+        { c: "#f5c542", t: "Certificação fiscal é obrigatória", d: "Em Angola, software de faturação precisa de validação da AGT antes de vender. Planeia isto na Fase 5 — sem certificação não há clientes empresariais." },
+        { c: "#34d399", t: "Proteção de dados", d: "Encripta dados sensíveis, controla acessos por papel e guarda registos de quem fez o quê. Backups seguros." },
+        { c: "#38bdf8", t: "O software é apoio, não substitui responsabilidade", d: "Deixa claro que os cálculos são uma ajuda e que as fontes oficiais prevalecem. Isto protege-te legalmente e ao cliente." },
+      ];
+      return (
+        <React.Fragment>
+          <Card className="p-4 mb-5" accent="#fb7185">
+            <p className="text-zinc-300 text-sm leading-relaxed">
+              Quero ser direto contigo porque é do teu interesse: dois pontos do plano original precisam de ajuste para o negócio durar — <b className="text-zinc-100">recolha de dados sem o cliente saber</b> e <b className="text-zinc-100">tornar as pessoas dependentes para depois cobrar</b>. Ambos podem trazer multas e destruir a tua marca. A versão correta é igualmente lucrativa e muito mais sólida.
+            </p>
+          </Card>
+          <div className="grid gap-2.5">
+            {pts.map((p, i) => (
+              <Card key={i} className="p-3.5 flex gap-3" accent={p.c}>
+                <Shield className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: p.c }} />
+                <div><div className="grot font-bold text-sm" style={{ color: p.c }}>{p.t}</div><div className="text-zinc-400 text-xs mt-1 leading-relaxed">{p.d}</div></div>
+              </Card>
+            ))}
+          </div>
+        </React.Fragment>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
